@@ -2,11 +2,13 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { api, type Course, type Me } from '../lib/api'
 import { supabase } from '../lib/supabase'
 import { button, card, input } from '../ui'
+import CoursePage from './CoursePage'
 
 export default function HomePage() {
   const [me, setMe] = useState<Me | null>(null)
   const [courses, setCourses] = useState<Course[]>([])
   const [error, setError] = useState<string | null>(null)
+  const [openCourse, setOpenCourse] = useState<Course | null>(null)
 
   async function refresh() {
     try {
@@ -33,6 +35,9 @@ export default function HomePage() {
         <button className="text-sm text-slate-600 hover:underline" onClick={() => supabase.auth.signOut()}>Log out</button>
       </header>
 
+      {openCourse ? (
+        <CoursePage key={openCourse.id} course={openCourse} role={me.u_role} onBack={() => setOpenCourse(null)} />
+      ) : (<>
       {me.u_role === 'instructor' ? <CreateCourse onCreated={refresh} /> : <JoinCourse onJoined={refresh} />}
       {error && <p className="text-sm text-red-600">{error}</p>}
 
@@ -44,13 +49,14 @@ export default function HomePage() {
           <ul className="divide-y divide-slate-100">
             {courses.map((c) => (
               <li key={c.id} className="flex items-center justify-between py-2">
-                <span><span className="font-medium">{c.code}</span> · {c.name}</span>
+                <button className="text-left hover:underline" onClick={() => setOpenCourse(c)}><span className="font-medium">{c.code}</span> · {c.name}</button>
                 {c.join_code && <code className="rounded bg-indigo-50 px-2 py-1 font-mono tracking-widest text-indigo-700">{c.join_code}</code>}
               </li>
             ))}
           </ul>
         )}
       </section>
+      </>)}
     </div>
   )
 }
