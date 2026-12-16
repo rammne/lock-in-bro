@@ -16,6 +16,10 @@
 | What an HTTP request carries: the Bearer token holds only the user id, not the role; client-side checks fail because anyone can send the request directly (curl/DevTools) | session | - | open | 0 | 2026-12-02 |
 | Frontend API contract (api.ts types/paths) was written by AI on request (escape); revisit: keeping client types in sync with server responses | session | - | open | 0 | 2026-12-02 |
 | Supabase user_metadata vs server-only data: the updateUser() attack path; the real guard is who can write the table (RLS, secret key), not that the server is hidden | session | - | open | 0 | 2026-12-11 |
+| Never trust the client: why correctness checks and scoring live on the server | session | - | open | 0 | 2026-12-12 |
+| Computed vs stored score: why a stored score goes stale when correctness changes (issue 02 teach-back Q2, skipped) | session | - | open | 0 | 2026-12-12 |
+| CORS: server tells the browser which origins may read responses; dev .env (localhost) vs prod origin | session | - | open | 0 | 2026-12-16 |
+| Client-server communication over HTTP: fetch request anatomy, headers, middleware order, status codes, API contract | session | - | open | 0 | 2026-12-16 |
 
 ## Journal
 _(one entry per session, newest at the bottom)_

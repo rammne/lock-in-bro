@@ -4,7 +4,6 @@ _Slice order = build order. WIP limit: 1 in Progress._
 
 ## 📥 Backlog
 
-- [ ] [03 Reachable from another device](issues/03-deploy-reachable-from-outside.md) - 🎯 student on a phone completes the quiz via the public app · ⏱ 3h · blocked by 02
 - [ ] [04 Open/close quiz + review](issues/04-open-close-quiz-and-review.md) - 🎯 manual open/close, week status, right/wrong after close · ⏱ 3h · blocked by 03
 - [ ] [05 Server-enforced timer](issues/05-server-enforced-timer.md) - 🎯 server rejects late answers, records time · ⏱ 3h · blocked by 04
 - [ ] [06 Countdown UI + Next question](issues/06-countdown-ui-next-question.md) - 🎯 visible countdown, disable at zero · ⏱ 2h · blocked by 05
@@ -26,9 +25,10 @@ _Slice order = build order. WIP limit: 1 in Progress._
 - [ ] [22 Rejoin request](issues/22-rejoin-request.md) - 🎯 returning student requests rejoin (droppable) · ⏱ 2h · blocked by 21
 
 ## 🔨 In Progress
-- [ ] [02 Topic + 10 questions, take quiz, see score](issues/02-topic-questions-take-quiz.md) - 🎯 quiz path end to end, no `is_correct` leaked · ⏱ 3h · blocked by 01
 
 ## 👀 Review
 
 ## ✅ Done
+- [x] [03 Reachable from another device](issues/03-deploy-reachable-from-outside.md) - 🎯 student on a phone completes the quiz via the public app · ⏱ 3h · blocked by 02
+- [x] [02 Topic + 10 questions, take quiz, see score](issues/02-topic-questions-take-quiz.md) - 🎯 quiz path end to end, no `is_correct` leaked · ⏱ 3h · blocked by 01
 - [x] [01 Register, join a class (tracer bullet)](issues/01-register-create-class-join.md) - 🎯 instructor creates a class, student registers and joins by code · ⏱ 3h

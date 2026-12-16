@@ -1,8 +1,8 @@
 # Learning State
-- **Updated:** 2026-12-12
+- **Updated:** 2026-12-16
 - **Phase:** build
-- **Active issue:** 02
-- **Step:** 5/5
+- **Active issue:** 04
+- **Step:** 0/0
 - **Last prediction:** none
 - **Blockers:** none
-- **Next:** Issue 02 manual demo + teach-back (server-side correctness & computed score)
+- **Next:** Issue 03 PR (dev opens it), then issue 04

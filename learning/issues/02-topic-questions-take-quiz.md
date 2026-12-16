@@ -1,7 +1,7 @@
 ---
 id: 02
 title: Add a topic with 10 questions and take the quiz to see the score
-status: in-progress
+status: done
 blocked-by: [01]
 timebox: 3h
 prd-ref: slice 0b · US2, US5 (no timer) · FR3, FR6, FR9
@@ -11,7 +11,7 @@ prd-ref: slice 0b · US2, US5 (no timer) · FR3, FR6, FR9
 When done, an instructor can enter a topic with 10 questions through a form, and a student can take that quiz and see their score.
 
 ## ✅ Done when
-- [ ] I can demo: instructor adds a topic (week 1) + 10 questions (text, 4 choices, 1 correct, difficulty) → student opens the quiz, answers all 10, sees "x / 10".
+- [x] I can demo: instructor adds a topic (week 1) + 10 questions (text, 4 choices, 1 correct, difficulty) → student opens the quiz, answers all 10, sees "x / 10".
 - [x] Tests pass: the quiz API response contains no `is_correct`; a student cannot call the question-creation route; score computed by the pure `scoring` module (unit test).
 - [ ] I can explain: why correctness is checked on the server and why score is computed, not stored.
 
