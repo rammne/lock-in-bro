@@ -8,7 +8,9 @@
     "dev": "tsx watch src/index.ts",
     "build": "tsc",
     "start": "node dist/index.js",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "start:prod": "node --env-file=.env --env-file=.env.production dist/index.js",
+    "tunnel": "cloudflared tunnel --config %USERPROFILE%/.cloudflared/lockinbro.yml run"
   },
   "keywords": [],
   "author": "",
