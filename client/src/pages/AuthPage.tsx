@@ -16,7 +16,13 @@ export default function AuthPage() {
     const { data, error } =
       mode === 'login'
         ? await supabase.auth.signInWithPassword({ email, password })
-        : await supabase.auth.signUp({ email, password })
+        : await supabase.auth.signUp({
+            email,
+            password,
+            // Confirmation link returns to whichever site the student registered on (local or deployed).
+            // Supabase only honours it if this origin is in Auth → URL Configuration → Redirect URLs.
+            options: { emailRedirectTo: window.location.origin },
+          })
     setBusy(false)
     if (error) return setMessage(error.message)
     // If email confirmation is on, signUp returns no session until the link is clicked.
