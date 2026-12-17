@@ -1,7 +1,7 @@
 ---
 id: 04
 title: Instructor opens/closes a quiz; student sees week status and, after close, right/wrong
-status: backlog
+status: in-progress
 blocked-by: [03]
 timebox: 3h
 prd-ref: slice 2 · US4 · FR3 (lock), FR4, FR5, FR6 (review)
@@ -29,7 +29,7 @@ UI: open/close button, week list, review page · API: open/close, week status, r
 | Manual open/close (no schedule) | 2 | decided | D-037, D-037a |
 | Questions locked once opened | 2 | decided | D-039 |
 | Right/wrong shown only after close | 2 | decided | D-038 |
-| How to make open/close atomic | 2 | open → decide here | D-028 |
+| How to make open/close atomic | 2 | decided (C) | D-028, D-083 |
 
 ## Teaching intensity
 Week-list UI: routine. State transitions, atomicity, review gate: deliberate.
