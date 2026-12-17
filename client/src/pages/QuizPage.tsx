@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { api, type Quiz, type Score, type Topic } from '../lib/api'
+import { api, type Quiz, type Topic } from '../lib/api'
 import { button, card } from '../ui'
 
 // One question at a time. Each "Lock in" is saved on the server immediately, so a refresh resumes
@@ -58,6 +58,7 @@ export default function QuizPage({ topic, onFinished, onBack }: { topic: Topic; 
       <Back onBack={onBack}>
         <div className={`${card} space-y-3 text-center`}>
           <p>All {total} answers locked in.</p>
+          <p className="text-sm text-slate-500">Your score and the right answers appear after your instructor closes the quiz.</p>
           <button className={button} onClick={finish} disabled={busy}>Submit quiz</button>
           {error && <p className="text-sm text-red-600">{error}</p>}
         </div>
@@ -88,23 +89,6 @@ export default function QuizPage({ topic, onFinished, onBack }: { topic: Topic; 
         </div>
         <button className={button} onClick={lockIn} disabled={!picked || busy}>Lock in</button>
         {error && <p className="text-sm text-red-600">{error}</p>}
-      </div>
-    </Back>
-  )
-}
-
-export function ScoreView({ topic, onBack }: { topic: Topic; onBack: () => void }) {
-  const [score, setScore] = useState<Score | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  useEffect(() => {
-    api.getScore(topic.id).then(setScore).catch((e: Error) => setError(e.message))
-  }, [topic.id])
-
-  return (
-    <Back onBack={onBack}>
-      <div className={`${card} text-center`}>
-        <p className="text-sm text-slate-500">Week {topic.week} · {topic.title}</p>
-        {error ? <p className="text-red-600">{error}</p> : score ? <p className="mt-2 text-5xl font-bold">{score.correct} / {score.graded}</p> : <p>Loading…</p>}
       </div>
     </Back>
   )
