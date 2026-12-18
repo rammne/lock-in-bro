@@ -24,11 +24,11 @@ _Slice order = build order. WIP limit: 1 in Progress._
 - [ ] [22 Rejoin request](issues/22-rejoin-request.md) - 🎯 returning student requests rejoin (droppable) · ⏱ 2h · blocked by 21
 
 ## 🔨 In Progress
-- [ ] [04 Open/close quiz + review](issues/04-open-close-quiz-and-review.md) - 🎯 manual open/close, week status, right/wrong after close · ⏱ 3h · blocked by 03
 
 ## 👀 Review
 
 ## ✅ Done
+- [x] [04 Open/close quiz + review](issues/04-open-close-quiz-and-review.md) - 🎯 manual open/close, week status, right/wrong after close · ⏱ 3h · blocked by 03
 - [x] [03 Reachable from another device](issues/03-deploy-reachable-from-outside.md) - 🎯 student on a phone completes the quiz via the public app · ⏱ 3h · blocked by 02
 - [x] [02 Topic + 10 questions, take quiz, see score](issues/02-topic-questions-take-quiz.md) - 🎯 quiz path end to end, no `is_correct` leaked · ⏱ 3h · blocked by 01
 - [x] [01 Register, join a class (tracer bullet)](issues/01-register-create-class-join.md) - 🎯 instructor creates a class, student registers and joins by code · ⏱ 3h
