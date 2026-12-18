@@ -9,13 +9,19 @@ export interface JoinResult { course: Course; alreadyEnrolled: boolean }
 
 export type Difficulty = 'easy' | 'medium' | 'hard'
 export type AttemptStatus = 'in_progress' | 'kicked_out' | 'submitted'
+export type TopicStatus = 'draft' | 'open' | 'closed'
+// What the student's week list shows; derived on the server (lib/weekStatus.ts).
+export type WeekStatus = 'upcoming' | 'open' | 'in_progress' | 'kicked_out' | 'done' | 'closed'
 export interface Topic {
   id: string
   week: number
   title: string
+  status: TopicStatus
   question_count: number
   attempt_status?: AttemptStatus | null // students only
+  week_status?: WeekStatus // students only
 }
+export interface TopicState { id: string; status: TopicStatus; opened_at: string | null; closed_at: string | null; changed: boolean }
 export interface NewQuestion { body: string; difficulty: Difficulty; choices: string[]; correct_index: number }
 export interface NewTopic { week: number; title: string; questions: NewQuestion[] }
 // What a student receives: note there is no is_correct field (D-036).
@@ -28,6 +34,19 @@ export interface Quiz {
   answered_question_ids: string[]
 }
 export interface Score { correct: number; graded: number }
+// Only available after the quiz is closed (D-038): now is_correct IS included.
+export interface ReviewChoice extends QuizChoice { is_correct: boolean }
+export interface ReviewQuestion extends Omit<QuizQuestion, 'choices'> {
+  choices: ReviewChoice[]
+  picked_choice_id: string | null
+  answer_status: 'correct' | 'wrong' | 'revoked' | 'excluded' | null
+}
+export interface Review {
+  topic: { id: string; week: number; title: string }
+  attempt_status: AttemptStatus | null
+  score: Score
+  questions: ReviewQuestion[]
+}
 
 export class ApiError extends Error {
   status: number
@@ -68,6 +87,9 @@ export const api = {
   getQuiz: (topicId: string) => request<Quiz>(`/topics/${topicId}/quiz`),
   lockIn: (topicId: string, question_id: string, choice_id: string) =>
     request<{ locked: true }>(`/topics/${topicId}/answers`, { method: 'POST', body: JSON.stringify({ question_id, choice_id }) }),
-  submit: (topicId: string) => request<Score>(`/topics/${topicId}/submit`, { method: 'POST' }),
-  getScore: (topicId: string) => request<Score>(`/topics/${topicId}/score`),
+  submit: (topicId: string) => request<{ submitted: true }>(`/topics/${topicId}/submit`, { method: 'POST' }),
+  getReview: (topicId: string) => request<Review>(`/topics/${topicId}/review`),
+
+  openTopic: (topicId: string) => request<TopicState>(`/topics/${topicId}/open`, { method: 'POST' }),
+  closeTopic: (topicId: string) => request<TopicState>(`/topics/${topicId}/close`, { method: 'POST' }),
 }

@@ -86,6 +86,7 @@ _ADR-style log. Decisions are never silently edited; a changed decision gets a n
 | D-080 | accepted | scope | Frontend split: dev writes the data layer (api.ts, requests, responses, state wiring) at L1; AI supplies styling/markup snippets for dev to paste (Tier 2) |
 | D-081 | accepted | arch | AI provider: OpenAI API for all three AI features; no local model (supersedes the local-model part of D-018 and "local AI" in D-022) |
 | D-082 | accepted | tech | OpenAI model: one large model from the free-token (data sharing) eligible list for all three AI features, name in `.env` `OPENAI_MODEL` (resolves the model question in D-081) |
+| D-083 | accepted | data | Quiz open/close: conditional UPDATE (WHERE status = expected) + DB trigger locking questions/choices once opened |
 <!-- decisions-index:end -->
 
 ## D-001 · scope · The idea (agreed)
@@ -575,3 +576,7 @@ _ADR-style log. Decisions are never silently edited; a changed decision gets a n
 - **Status:** accepted · **Date:** 2026-12-11 · **Tier:** 2 · **Type:** tech · **Source:** /learn-decide
 - **Options considered:** A. one small eligible model for all · B. large model for recitation questions, small for overview and summary · C. one large eligible model for all.
 - **Chose:** **C.** The exact model is picked from the account's data sharing page (eligible larger-model group, 250k free tokens/day at Usage Tier 1–2) and set in `OPENAI_MODEL`; changing it needs no code change. · **Why:** AI runs in weekly bursts (after each quiz: 1 overview + ~40 summaries; recitation generation on demand), about 60–70k tokens on the busiest day, so the free daily limit covers it; one model means one thing to test (developer). · **Accepted cost:** being close to the daily limit on quiz day; traffic over the limit is billed against the $5 credit; all prompts can be used for training (data sharing on), so prompts stay anonymous (D-018); the free program can end with 30 days' notice. · **Fallback:** if near the limit, move to option B by adding a second model setting. · **Open:** set a monthly budget limit on the OpenAI account. · **Read:** https://platform.openai.com/docs/models · https://platform.openai.com/docs/guides/rate-limits
+
+## D-083: Quiz open/close: conditional UPDATE (WHERE status = expected) + DB trigger locking questions/choices once opened
+- **Status:** accepted · **Date:** 2026-12-16 · **Tier:** 2 · **Type:** data · **Source:** issue-04
+- **Chose:** Conditional UPDATE ... WHERE id=$1 AND status='draft'|'open'; 0 rows = already transitioned -> idempotent no-op. BEFORE INSERT/UPDATE trigger on questions/choices rejects when topic.status <> 'draft' (options: read-then-write in Express; Postgres function with SELECT FOR UPDATE; conditional UPDATE + trigger) · **Why:** One statement is atomic in Postgres; no app-level race window; trigger guards the lock even if a future route forgets · **Accepted cost:** Trigger logic lives in SQL (less visible than TS); one-way draft->open->closed (re-open per student is issue 07) · **Read:** https://www.postgresql.org/docs/current/plpgsql-trigger.html

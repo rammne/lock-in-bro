@@ -1,11 +1,14 @@
 import { Router, type Response } from "express";
 import { supabaseAdmin } from "../supabase.js";
 import { requireAuth, requireRole } from "../middleware/auth.js";
-import { courseAccess, topicAccess } from "../lib/access.js";
-import { isUuid, parseTopicInput } from "../lib/topicInput.js";
+import { courseAccess, topicAccess, type TopicRow } from "../lib/access.js";
+import { DIFFICULTIES, LIMITS, isUuid, parseTopicInput, type Difficulty } from "../lib/topicInput.js";
 import { scoreAttempt, type AnswerStatus } from "../lib/scoring.js";
+import { canReview, weekStatus, type AttemptStatus, type TopicStatus } from "../lib/weekStatus.js";
 
 const UNIQUE_VIOLATION = "23505";
+const QUESTIONS_LOCKED = "LK001"; // raised by trigger reject_edit_after_open (migration 003)
+const QUIZ_NOT_OPEN = "LK002"; // raised by trigger reject_answer_unless_open (migration 003)
 
 export const topicsRouter = Router();
 
@@ -73,12 +76,12 @@ topicsRouter.get("/courses/:courseId/topics", requireAuth, async (req, res) => {
 
   const { data: topics, error } = await supabaseAdmin
     .from("topics")
-    .select("id, week, title, questions(count)")
+    .select("id, week, title, status, questions(count)")
     .eq("course_id", courseId)
     .order("week");
   if (error) throw error;
 
-  let statusByTopic = new Map<string, string>();
+  let statusByTopic = new Map<string, AttemptStatus>();
   if (req.user!.role === "student" && topics.length) {
     const { data: attempts, error: aError } = await supabaseAdmin
       .from("attempts")
@@ -86,7 +89,7 @@ topicsRouter.get("/courses/:courseId/topics", requireAuth, async (req, res) => {
       .eq("student_id", req.user!.id)
       .in("topic_id", topics.map((t) => t.id));
     if (aError) throw aError;
-    statusByTopic = new Map(attempts.map((a) => [a.topic_id, a.status]));
+    statusByTopic = new Map(attempts.map((a) => [a.topic_id as string, a.status as AttemptStatus]));
   }
 
   res.json(
@@ -94,10 +97,91 @@ topicsRouter.get("/courses/:courseId/topics", requireAuth, async (req, res) => {
       id: t.id,
       week: t.week,
       title: t.title,
+      status: t.status as TopicStatus,
       question_count: (t.questions as unknown as { count: number }[])[0]?.count ?? 0,
-      ...(req.user!.role === "student" ? { attempt_status: statusByTopic.get(t.id) ?? null } : {}),
+      ...(req.user!.role === "student"
+        ? {
+            attempt_status: statusByTopic.get(t.id) ?? null,
+            week_status: weekStatus(t.status as TopicStatus, statusByTopic.get(t.id) ?? null),
+          }
+        : {}),
     })),
   );
+});
+
+// POST /topics/:topicId/open and /close — the state machine draft -> open -> closed (D-037, D-083).
+// ONE conditional UPDATE does check + write atomically: "set open WHERE status is still draft".
+// Two clicks racing: Postgres runs them one after the other on the row; the 2nd sees status='open',
+// matches 0 rows, and changes nothing. No read-then-write window in Express.
+const TRANSITIONS = {
+  open: { from: "draft", to: "open", stamp: "opened_at" },
+  close: { from: "open", to: "closed", stamp: "closed_at" },
+} as const;
+
+for (const action of ["open", "close"] as const) {
+  topicsRouter.post(`/topics/:topicId/${action}`, requireAuth, requireRole("instructor"), async (req, res) => {
+    const { topicId } = req.params;
+    if (!isUuid(topicId)) return deny(res, 404);
+    const access = await topicAccess(topicId, req.user!);
+    if ("status" in access) return deny(res, access.status);
+
+    const { from, to, stamp } = TRANSITIONS[action];
+    const { data: changed, error } = await supabaseAdmin
+      .from("topics")
+      .update({ status: to, [stamp]: new Date().toISOString() }) // server clock decides (D-028)
+      .eq("id", topicId)
+      .eq("status", from) // <- the guard that makes it atomic
+      .select("id, status, opened_at, closed_at");
+    if (error) throw error;
+    if (changed.length === 1) return res.json({ ...changed[0], changed: true });
+
+    // 0 rows: either a duplicate click (already in the target state -> harmless no-op)
+    // or an illegal move (e.g. closing a draft, re-opening a closed quiz) -> 409.
+    const { data: now, error: e2 } = await supabaseAdmin
+      .from("topics")
+      .select("id, status, opened_at, closed_at")
+      .eq("id", topicId)
+      .single();
+    if (e2) throw e2;
+    if (now.status === to) return res.json({ ...now, changed: false });
+    return res.status(409).json({ error: `Can't ${action} a quiz that is ${now.status}`, status: now.status });
+  });
+}
+
+// PATCH /questions/:questionId {body?, difficulty?} — fix a question while the quiz is still a draft.
+// There is deliberately NO status check here: the DB trigger (D-039, D-083) is the single guard,
+// and we only translate its error into a 409.
+topicsRouter.patch("/questions/:questionId", requireAuth, requireRole("instructor"), async (req, res) => {
+  const { questionId } = req.params;
+  if (!isUuid(questionId)) return deny(res, 404);
+  const { data: question, error } = await supabaseAdmin.from("questions").select("id, topic_id").eq("id", questionId).maybeSingle();
+  if (error) throw error;
+  if (!question) return deny(res, 404);
+  const access = await topicAccess(question.topic_id, req.user!);
+  if ("status" in access) return deny(res, access.status);
+
+  const patch: { body?: string; difficulty?: Difficulty } = {};
+  const { body, difficulty } = req.body ?? {};
+  if (body !== undefined) {
+    const text = typeof body === "string" ? body.trim() : "";
+    if (!text || text.length > LIMITS.questionMax) return res.status(400).json({ error: `text is required (max ${LIMITS.questionMax} chars)` });
+    patch.body = text;
+  }
+  if (difficulty !== undefined) {
+    if (!DIFFICULTIES.includes(difficulty)) return res.status(400).json({ error: "difficulty must be easy, medium or hard" });
+    patch.difficulty = difficulty;
+  }
+  if (!Object.keys(patch).length) return res.status(400).json({ error: "Nothing to change" });
+
+  const { data: updated, error: uError } = await supabaseAdmin
+    .from("questions")
+    .update(patch)
+    .eq("id", questionId)
+    .select("id, position, body, difficulty")
+    .single();
+  if (uError?.code === QUESTIONS_LOCKED) return res.status(409).json({ error: "This quiz has been opened; its questions are locked" });
+  if (uError) throw uError;
+  res.json(updated);
 });
 
 // ───────────────────────── Student ─────────────────────────
@@ -134,23 +218,13 @@ async function getOrCreateAttempt(topicId: string, studentId: string): Promise<A
   return data as Attempt;
 }
 
-// Score is computed from answer rows every time (D-005/D-014), never stored.
-async function computeScore(topicId: string, attemptId: string) {
-  const [{ count, error: qError }, { data: answers, error: aError }] = await Promise.all([
-    supabaseAdmin.from("questions").select("id", { count: "exact", head: true }).eq("topic_id", topicId),
-    supabaseAdmin.from("answers").select("status").eq("attempt_id", attemptId),
-  ]);
-  if (qError) throw qError;
-  if (aError) throw aError;
-  return scoreAttempt(count ?? 0, answers.map((a) => a.status as AnswerStatus));
-}
-
 // GET /topics/:topicId/quiz — starts (or resumes) the attempt and returns questions WITHOUT is_correct.
 topicsRouter.get("/topics/:topicId/quiz", requireAuth, requireRole("student"), async (req, res) => {
   const { topicId } = req.params;
   if (!isUuid(topicId)) return deny(res, 404);
   const access = await topicAccess(topicId, req.user!);
   if ("status" in access) return deny(res, access.status);
+  if (access.topic.status !== "open") return notOpen(res, access.topic);
 
   const attempt = await getOrCreateAttempt(topicId, req.user!.id);
   if (attempt.status !== "in_progress") {
@@ -189,6 +263,7 @@ topicsRouter.post("/topics/:topicId/answers", requireAuth, requireRole("student"
   }
   const access = await topicAccess(topicId, req.user!);
   if ("status" in access) return deny(res, access.status);
+  if (access.topic.status !== "open") return notOpen(res, access.topic);
 
   const attempt = await findAttempt(topicId, req.user!.id);
   if (!attempt) return res.status(409).json({ error: "Open the quiz first" });
@@ -213,13 +288,16 @@ topicsRouter.post("/topics/:topicId/answers", requireAuth, requireRole("student"
     status: choice.is_correct ? "correct" : "wrong",
   });
   if (insertError?.code === UNIQUE_VIOLATION) return res.status(409).json({ error: "Already locked in" });
+  // Closed between our check above and this insert: the trigger caught it.
+  if (insertError?.code === QUIZ_NOT_OPEN) return res.status(409).json({ error: "This quiz has been closed", topic_status: "closed" });
   if (insertError) throw insertError;
 
-  // Deliberately NOT telling the student right/wrong yet (review comes in issue 04).
+  // Deliberately NOT telling the student right/wrong yet: that waits for the close (D-038).
   res.status(201).json({ locked: true });
 });
 
-// POST /topics/:topicId/submit — finish the attempt; returns the computed score. Idempotent.
+// POST /topics/:topicId/submit — finish the attempt. Idempotent. No score yet: it is revealed
+// with the right/wrong answers after the instructor closes the quiz (D-038).
 topicsRouter.post("/topics/:topicId/submit", requireAuth, requireRole("student"), async (req, res) => {
   const { topicId } = req.params;
   if (!isUuid(topicId)) return deny(res, 404);
@@ -229,6 +307,7 @@ topicsRouter.post("/topics/:topicId/submit", requireAuth, requireRole("student")
   const attempt = await findAttempt(topicId, req.user!.id);
   if (!attempt) return res.status(409).json({ error: "Open the quiz first" });
   if (attempt.status === "in_progress") {
+    if (access.topic.status !== "open") return notOpen(res, access.topic);
     const { error } = await supabaseAdmin
       .from("attempts")
       .update({ status: "submitted", submitted_at: new Date().toISOString() })
@@ -236,17 +315,50 @@ topicsRouter.post("/topics/:topicId/submit", requireAuth, requireRole("student")
       .eq("status", "in_progress"); // only flips once, even if two submits race
     if (error) throw error;
   }
-  res.json(await computeScore(topicId, attempt.id));
+  res.json({ submitted: true });
 });
 
-// GET /topics/:topicId/score — only after submit.
-topicsRouter.get("/topics/:topicId/score", requireAuth, requireRole("student"), async (req, res) => {
+// GET /topics/:topicId/review — right/wrong per question + score, ONLY once the quiz is closed (D-038).
+// This is the one student endpoint that selects is_correct, so the gate comes before any query.
+topicsRouter.get("/topics/:topicId/review", requireAuth, requireRole("student"), async (req, res) => {
   const { topicId } = req.params;
   if (!isUuid(topicId)) return deny(res, 404);
   const access = await topicAccess(topicId, req.user!);
   if ("status" in access) return deny(res, access.status);
+  if (!canReview(access.topic.status)) {
+    return res.status(409).json({ error: "Answers are shown after the instructor closes the quiz", topic_status: access.topic.status });
+  }
 
   const attempt = await findAttempt(topicId, req.user!.id);
-  if (attempt?.status !== "submitted") return res.status(409).json({ error: "Submit the quiz first" });
-  res.json(await computeScore(topicId, attempt.id));
+  const [{ data: questions, error: qError }, { data: answers, error: aError }] = await Promise.all([
+    supabaseAdmin
+      .from("questions")
+      .select("id, position, body, difficulty, choices ( id, position, body, is_correct )")
+      .eq("topic_id", topicId)
+      .order("position")
+      .order("position", { referencedTable: "choices" }),
+    attempt
+      ? supabaseAdmin.from("answers").select("question_id, choice_id, status").eq("attempt_id", attempt.id)
+      : Promise.resolve({ data: [] as { question_id: string; choice_id: string | null; status: string }[], error: null }),
+  ]);
+  if (qError) throw qError;
+  if (aError) throw aError;
+
+  const byQuestion = new Map(answers!.map((a) => [a.question_id, a]));
+  const { id, week, title } = access.topic;
+  res.json({
+    topic: { id, week, title },
+    attempt_status: attempt?.status ?? null,
+    score: scoreAttempt(questions.length, answers!.map((a) => a.status as AnswerStatus)),
+    questions: questions.map((q) => ({
+      ...q,
+      picked_choice_id: byQuestion.get(q.id)?.choice_id ?? null,
+      answer_status: byQuestion.get(q.id)?.status ?? null, // null = not answered (counts as wrong)
+    })),
+  });
 });
+
+function notOpen(res: Response, topic: TopicRow) {
+  const msg = topic.status === "draft" ? "This quiz hasn't been opened yet" : "This quiz has been closed";
+  return res.status(409).json({ error: msg, topic_status: topic.status });
+}

@@ -4,7 +4,6 @@ _Slice order = build order. WIP limit: 1 in Progress._
 
 ## 📥 Backlog
 
-- [ ] [04 Open/close quiz + review](issues/04-open-close-quiz-and-review.md) - 🎯 manual open/close, week status, right/wrong after close · ⏱ 3h · blocked by 03
 - [ ] [05 Server-enforced timer](issues/05-server-enforced-timer.md) - 🎯 server rejects late answers, records time · ⏱ 3h · blocked by 04
 - [ ] [06 Countdown UI + Next question](issues/06-countdown-ui-next-question.md) - 🎯 visible countdown, disable at zero · ⏱ 2h · blocked by 05
 - [ ] [07 Kick-out and re-open](issues/07-kick-out-and-reopen.md) - 🎯 leave kicks out, instructor re-opens, student resumes · ⏱ 3h · blocked by 06
@@ -29,6 +28,7 @@ _Slice order = build order. WIP limit: 1 in Progress._
 ## 👀 Review
 
 ## ✅ Done
+- [x] [04 Open/close quiz + review](issues/04-open-close-quiz-and-review.md) - 🎯 manual open/close, week status, right/wrong after close · ⏱ 3h · blocked by 03
 - [x] [03 Reachable from another device](issues/03-deploy-reachable-from-outside.md) - 🎯 student on a phone completes the quiz via the public app · ⏱ 3h · blocked by 02
 - [x] [02 Topic + 10 questions, take quiz, see score](issues/02-topic-questions-take-quiz.md) - 🎯 quiz path end to end, no `is_correct` leaked · ⏱ 3h · blocked by 01
 - [x] [01 Register, join a class (tracer bullet)](issues/01-register-create-class-join.md) - 🎯 instructor creates a class, student registers and joins by code · ⏱ 3h

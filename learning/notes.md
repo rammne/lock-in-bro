@@ -20,6 +20,7 @@
 | Computed vs stored score: why a stored score goes stale when correctness changes (issue 02 teach-back Q2, skipped) | session | - | open | 0 | 2026-12-12 |
 | CORS: server tells the browser which origins may read responses; dev .env (localhost) vs prod origin | session | - | open | 0 | 2026-12-16 |
 | Client-server communication over HTTP: fetch request anatomy, headers, middleware order, status codes, API contract | session | - | open | 0 | 2026-12-16 |
+| Check-then-act race on ONE row: SELECT-then-UPDATE vs a single conditional UPDATE (row lock + re-check of WHERE) | session | - | reviewing | 1 | 2026-12-21 |
 
 ## Journal
 _(one entry per session, newest at the bottom)_

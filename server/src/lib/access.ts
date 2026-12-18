@@ -1,5 +1,6 @@
 import { supabaseAdmin } from "../supabase.js";
 import type { AuthUser } from "../middleware/auth.js";
+import type { TopicStatus } from "./weekStatus.js";
 
 // "Can this user see this course?" Instructor: must own it. Student: must be enrolled.
 // Returns an HTTP status to send, or null when allowed.
@@ -29,17 +30,20 @@ export interface TopicRow {
   course_id: string;
   week: number;
   title: string;
+  status: TopicStatus;
+  opened_at: string | null;
+  closed_at: string | null;
 }
 
 // Load a topic, then run the course check on its course.
 export async function topicAccess(topicId: string, user: AuthUser): Promise<{ status: 404 | 403 } | { topic: TopicRow }> {
   const { data: topic, error } = await supabaseAdmin
     .from("topics")
-    .select("id, course_id, week, title")
+    .select("id, course_id, week, title, status, opened_at, closed_at")
     .eq("id", topicId)
     .maybeSingle();
   if (error) throw error;
   if (!topic) return { status: 404 };
   const denied = await courseAccess(topic.course_id, user);
-  return denied ? { status: denied } : { topic };
+  return denied ? { status: denied } : { topic: topic as TopicRow };
 }

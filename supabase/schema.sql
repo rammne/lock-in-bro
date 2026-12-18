@@ -1,5 +1,5 @@
 -- Issue 01 schema. Run once per Supabase project (dev AND test, D-078) in the SQL editor.
--- Fresh project: run this file, then migrations/002_issue02_quiz.sql (001 is only for old DBs).
+-- Fresh project: run this file, then migrations/002_issue02_quiz.sql, then 003_issue04_open_close.sql (001 is only for old DBs).
 
 -- 1) App profile per auth user. The role lives HERE, not in user_metadata:
 --    user_metadata is writable by the user via supabase.auth.updateUser(), this table is not (RLS, no policies).

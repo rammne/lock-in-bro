@@ -2,9 +2,10 @@ import { useEffect, useState } from 'react'
 import { api, type Course, type Role, type Topic } from '../lib/api'
 import { button, card } from '../ui'
 import TopicForm from './TopicForm'
-import QuizPage, { ScoreView } from './QuizPage'
+import QuizPage from './QuizPage'
+import ReviewPage from './ReviewPage'
 
-type View = { kind: 'list' } | { kind: 'new' } | { kind: 'quiz'; topic: Topic } | { kind: 'score'; topic: Topic }
+type View = { kind: 'list' } | { kind: 'new' } | { kind: 'quiz'; topic: Topic } | { kind: 'review'; topic: Topic }
 
 export default function CoursePage({ course, role, onBack }: { course: Course; role: Role; onBack: () => void }) {
   const [topics, setTopics] = useState<Topic[]>([])
@@ -31,8 +32,8 @@ export default function CoursePage({ course, role, onBack }: { course: Course; r
     const nextWeek = Math.max(0, ...topics.map((t) => t.week)) + 1
     return <TopicForm courseId={course.id} defaultWeek={nextWeek} onDone={backToList} />
   }
-  if (view.kind === 'quiz') return <QuizPage topic={view.topic} onFinished={() => setView({ kind: 'score', topic: view.topic })} onBack={backToList} />
-  if (view.kind === 'score') return <ScoreView topic={view.topic} onBack={backToList} />
+  if (view.kind === 'quiz') return <QuizPage topic={view.topic} onFinished={backToList} onBack={backToList} />
+  if (view.kind === 'review') return <ReviewPage topic={view.topic} onBack={backToList} />
 
   return (
     <div className="space-y-4">
@@ -55,7 +56,11 @@ export default function CoursePage({ course, role, onBack }: { course: Course; r
                   <span className="font-medium">Week {t.week}</span> · {t.title}
                   <span className="ml-2 text-xs text-slate-400">{t.question_count} questions</span>
                 </span>
-                {role === 'student' && <TopicAction topic={t} onTake={() => setView({ kind: 'quiz', topic: t })} onScore={() => setView({ kind: 'score', topic: t })} />}
+                {role === 'student' ? (
+                  <TopicAction topic={t} onTake={() => setView({ kind: 'quiz', topic: t })} onReview={() => setView({ kind: 'review', topic: t })} />
+                ) : (
+                  <OpenCloseButton topic={t} onChanged={refresh} onError={setError} />
+                )}
               </li>
             ))}
           </ul>
@@ -65,9 +70,57 @@ export default function CoursePage({ course, role, onBack }: { course: Course; r
   )
 }
 
-function TopicAction({ topic, onTake, onScore }: { topic: Topic; onTake: () => void; onScore: () => void }) {
-  const link = 'text-sm font-medium text-indigo-600 hover:underline'
-  if (topic.attempt_status === 'submitted') return <button className={link} onClick={onScore}>See score</button>
-  if (topic.attempt_status === 'kicked_out') return <span className="text-sm text-amber-600">Kicked out</span>
-  return <button className={link} onClick={onTake}>{topic.attempt_status === 'in_progress' ? 'Resume quiz' : 'Take quiz'}</button>
+const badge = 'rounded-full px-2 py-0.5 text-xs font-medium'
+const link = 'text-sm font-medium text-indigo-600 hover:underline'
+
+// Student: what each week looks like, from the server-derived week_status.
+function TopicAction({ topic, onTake, onReview }: { topic: Topic; onTake: () => void; onReview: () => void }) {
+  const closedNow = topic.status === 'closed'
+  switch (topic.week_status) {
+    case 'upcoming':
+      return <span className={`${badge} bg-slate-100 text-slate-500`}>Not open yet</span>
+    case 'open':
+      return <button className={link} onClick={onTake}>Take quiz</button>
+    case 'in_progress':
+      return <button className={link} onClick={onTake}>Resume quiz</button>
+    case 'kicked_out':
+      return <span className={`${badge} bg-amber-100 text-amber-700`}>Kicked out</span>
+    case 'done':
+      return closedNow ? (
+        <button className={link} onClick={onReview}>See results</button>
+      ) : (
+        <span className={`${badge} bg-green-100 text-green-700`}>Done · results after close</span>
+      )
+    case 'closed':
+      return <button className={link} onClick={onReview}>Closed · see answers</button>
+    default:
+      return null
+  }
+}
+
+// Instructor: one button per state. Disabled while the request is in flight (UI guard);
+// the server's conditional UPDATE is the real guard if two clicks still get through.
+function OpenCloseButton({ topic, onChanged, onError }: { topic: Topic; onChanged: () => void; onError: (m: string) => void }) {
+  const [busy, setBusy] = useState(false)
+  async function run(action: 'open' | 'close') {
+    if (action === 'close' && !confirm(`Close week ${topic.week}? Students can no longer answer, and they will see the right answers.`)) return
+    setBusy(true)
+    try {
+      await (action === 'open' ? api.openTopic(topic.id) : api.closeTopic(topic.id))
+      onChanged()
+    } catch (e) {
+      onError((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+  if (topic.status === 'draft') return <button className={button} disabled={busy} onClick={() => run('open')}>Open quiz</button>
+  if (topic.status === 'open')
+    return (
+      <span className="flex items-center gap-3">
+        <span className={`${badge} bg-green-100 text-green-700`}>Open</span>
+        <button className={`${button} bg-slate-700 hover:bg-slate-800`} disabled={busy} onClick={() => run('close')}>Close quiz</button>
+      </span>
+    )
+  return <span className={`${badge} bg-slate-100 text-slate-500`}>Closed</span>
 }
